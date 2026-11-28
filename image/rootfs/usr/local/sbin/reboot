@@ -1,0 +1,9 @@
+#!/bin/sh
+# Ask kw-init (PID 1) to reboot, as unkernel's Debian image does.
+trap 'exit 0' TERM   # kw-init stops everything: no "Terminated"
+if [ "$(id -u)" != 0 ]; then
+	sudo -n /usr/local/sbin/reboot "$@"
+	exit
+fi
+kill -USR2 1
+sleep 10

@@ -1,0 +1,5 @@
+packages:
+  - .
+# unkernel publishes often; pnpm would otherwise refuse a release younger than its minimum age.
+minimumReleaseAgeExclude:
+  - unkernel

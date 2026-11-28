@@ -1,0 +1,26 @@
+#!/bin/bash
+# uwsm-app for a session without a systemd user manager (unkernel runs no
+# systemd): Omarchy launches apps as `uwsm-app [options] -- CMD ARGS`, which
+# would ask systemd to run CMD in a unit. This starts CMD detached in this
+# session instead, with its output in $XDG_RUNTIME_DIR/apps.log.
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--) shift; break ;;
+		-s | -t | -a | -u | -d) shift 2 ;;
+		-*) shift ;;
+		*) break ;;
+	esac
+done
+[ $# -gt 0 ] || { echo "uwsm-app: no command" >&2; exit 1; }
+# A desktop entry id (uwsm-app foo.desktop): its Exec line.
+if [[ $1 == *.desktop ]]; then
+	for d in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS//:/ } /usr/local/share /usr/share; do
+		f="$d/applications/$1"
+		[ -f "$f" ] || continue
+		exec_line=$(sed -n 's/^Exec=//p' "$f" | head -1 | sed -E 's/ %[fFuUdDnNickvm]//g')
+		shift
+		set -- bash -c "$exec_line \"\$@\"" bash "$@"
+		break
+	done
+fi
+setsid -f "$@" </dev/null >>"${XDG_RUNTIME_DIR:-/tmp}/apps.log" 2>&1

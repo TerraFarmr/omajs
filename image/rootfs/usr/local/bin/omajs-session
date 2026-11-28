@@ -1,0 +1,26 @@
+#!/bin/bash
+# Omarchy's session for `user` on unkernel (kw-init starts it as the user):
+# Hyprland on the virtio-gpu device through seatd, with a session bus, as
+# Omarchy's own login (sddm, uwsm) would start it. The log is
+# /run/user/1000/omajs-session.log (Hyprland's own: $XDG_RUNTIME_DIR/hypr/).
+set -u
+export HOME=/home/user USER=user LOGNAME=user SHELL=/bin/bash
+export PATH=/usr/local/bin:/usr/bin:/usr/share/omarchy/bin
+export LANG=en_US.UTF-8
+export XDG_RUNTIME_DIR=/run/user/1000
+export XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=Hyprland XDG_CURRENT_DESKTOP=Hyprland
+export LIBSEAT_BACKEND=seatd
+export AQ_DRM_DEVICES=/dev/dri/card0
+cd "$HOME"
+exec >>"$XDG_RUNTIME_DIR/omajs-session.log" 2>&1
+# The environment uwsm would load before the session (Omarchy ships its part in env.d).
+set -a
+for f in /usr/share/uwsm/env.d/* "${XDG_CONFIG_HOME:-$HOME/.config}"/uwsm/env "${XDG_CONFIG_HOME:-$HOME/.config}"/uwsm/env-hyprland; do
+	[ -r "$f" ] && . "$f"
+done
+set +a
+export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+echo "== $(date -u '+%F %T') omajs-session: $(id)"
+start=Hyprland
+command -v start-hyprland >/dev/null && start=start-hyprland
+exec dbus-run-session -- "$start"

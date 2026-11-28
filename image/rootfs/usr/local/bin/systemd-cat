@@ -1,0 +1,22 @@
+#!/bin/bash
+# systemd-cat for a system without journald (unkernel runs no systemd):
+# Omarchy starts its shell and other long-lived programs through
+# `systemd-cat -t TAG -- CMD`, which fails at once without the journal's
+# socket. This runs CMD with its output in $XDG_RUNTIME_DIR/TAG.log (or
+# reads stdin into it when no command is given), as the journal would keep it.
+tag=systemd-cat
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-t | --identifier) tag=$2; shift 2 ;;
+		--identifier=*) tag=${1#*=}; shift ;;
+		-p | --priority | --stderr-priority | --level-prefix | --namespace) shift 2 ;;
+		--priority=* | --stderr-priority=* | --level-prefix=* | --namespace=*) shift ;;
+		--) shift; break ;;
+		-*) shift ;;
+		*) break ;;
+	esac
+done
+dir=${XDG_RUNTIME_DIR:-/tmp}
+log="$dir/${tag//\//_}.log"
+if [ $# -eq 0 ]; then exec cat >>"$log"; fi
+exec "$@" >>"$log" 2>&1

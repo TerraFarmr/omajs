@@ -1,0 +1,8 @@
+#!/bin/bash
+# omajs: Omarchy's AI usage panel runs omarchy-agent-usage-update when the
+# shell starts, which starts one Python process per provider (about 25). On
+# unkernel's emulated CPU that costs about a minute of CPU time at every
+# boot, so this image answers with nothing: the panel shows no records.
+# Remove this file (sudo rm /usr/local/bin/omarchy-agent-usage-update) to
+# get the real one in /usr/bin back.
+exit 0

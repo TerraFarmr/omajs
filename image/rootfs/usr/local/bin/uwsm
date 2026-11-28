@@ -1,0 +1,9 @@
+#!/bin/bash
+# uwsm for a session without a systemd user manager (unkernel runs no
+# systemd): `uwsm app -- CMD` starts CMD as uwsm-app does here; `uwsm check
+# ...` says no (this is not a uwsm session); the rest does nothing.
+case "${1:-}" in
+	app) shift; exec /usr/local/bin/uwsm-app "$@" ;;
+	check) exit 1 ;;
+	*) exit 0 ;;
+esac

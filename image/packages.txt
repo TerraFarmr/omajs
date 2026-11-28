@@ -1,0 +1,77 @@
+# The Omarchy root image for unkernel: Omarchy's desktop (Hyprland, the
+# Quickshell shell, its scripts, themes and configs) without the heavy apps
+# of install/omarchy-base.packages (browsers, office, containers, input
+# methods). Resolved against Omarchy's aarch64 pacman.conf: [omarchy] first,
+# then Arch Linux ARM's core, extra and alarm.
+
+# System
+base
+sudo
+bash-completion
+# The system bus as a plain daemon: there is no systemd as PID 1 here (kw-init starts it).
+dbus-daemon-units
+seatd
+mesa
+less
+which
+
+# Omarchy
+omarchy
+omarchy-settings
+omarchy-nvim
+# Arch Linux ARM's Hyprland stack (0.57: reads Omarchy's Lua config). Omarchy's aarch64
+# repo pins Hyprland 0.56.2, which needs a libhyprgraphics.so=4 that no repo has now.
+extra/hyprland
+extra/aquamarine
+hyprland-guiutils
+hyprpicker
+hyprsunset
+quickshell
+uwsm
+xdg-desktop-portal-hyprland
+qt6-base
+qt6-declarative
+qt6-svg
+qt6-wayland
+qt6-imageformats
+qt6-multimedia
+
+# Look
+ttf-jetbrains-mono-nerd-basic
+noto-fonts
+noto-fonts-emoji
+woff2-font-awesome
+adwaita-cursors
+gnome-themes-extra
+
+# Terminal: foot renders on the CPU (pixman); Ghostty needs desktop GL 3.3, which the guest GPU (GL 2.1, GLES 3.0) lacks.
+foot
+xdg-terminal-exec
+xdg-user-dirs
+
+# What Omarchy's scripts and shell call
+wl-clipboard
+grim
+slurp
+wtype
+brightnessctl
+pamixer
+libnotify
+# The shell sizes the wallpaper with `magick identify`.
+imagemagick
+jq
+gum
+socat
+inotify-tools
+btop
+fastfetch
+eza
+fd
+fzf
+ripgrep
+bat
+zoxide
+starship
+neovim
+lazygit
+tmux

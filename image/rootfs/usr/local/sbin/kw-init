@@ -1,0 +1,86 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Adapted from unkernel's guest/distro/debian/rootfs/usr/local/sbin/kw-init,
+# Copyright (C) 2026 Pooya Parsa <pooya@pi0.io>.
+#
+# PID 1 of the Omarchy image on unkernel (the base's init execs it). No
+# systemd as PID 1 (it does not come up on unkernel): this script runs the
+# kw layer's rc, keeps the console's login and the terminal server (kwtty)
+# running as unkernel's contract asks, starts what Omarchy's session needs
+# (the system bus, udev, seatd: not bound to a VT, as unkernel has none), and,
+# with kw.session=hyprland on the kernel
+# command line and a GPU, Hyprland for `user` with Omarchy's config.
+# USR1 powers off, USR2 reboots (/usr/local/sbin/poweroff, reboot).
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+if [ $$ != 1 ]; then
+	echo "kw-init: not PID 1" >&2
+	exit 1
+fi
+log=/run/kw-omarchy.log
+say() { echo "[$(cut -d' ' -f1 /proc/uptime)] $*" >> $log; }
+
+/usr/lib/kw/rc
+/usr/lib/kw/welcome
+/usr/lib/kw/net background
+
+# A machine id per machine (dbus, Omarchy's scripts).
+if [ ! -s /etc/machine-id ]; then
+	read -r id < /proc/sys/kernel/random/uuid
+	echo "${id//-/}" > /etc/machine-id
+fi
+# The system bus.
+mkdir -p /run/dbus
+dbus-daemon --system --fork --nopidfile 2>>$log && say "dbus: up" || say "dbus: failed"
+# udev: device properties for libinput and Mesa, and the devices' groups.
+if [ -x /usr/lib/systemd/systemd-udevd ]; then
+	/usr/lib/systemd/systemd-udevd --daemon 2>>$log && udevadm trigger --action=add 2>>$log && udevadm settle -t 10 2>>$log
+	say "udev: $?"
+fi
+install -d -m 700 -o user -g user /run/user/1000
+
+action=
+trap 'action=poweroff' USR1
+trap 'action=reboot' USR2
+: > /run/kw-init
+export HOME=/root
+cd /root
+declare -A role started
+declare -i session_runs=0
+console() { setsid -c /usr/bin/kwbox tty login <>/dev/hvc0 >&0 2>&0 & role[$!]=console; started[$!]=$SECONDS; }
+kwtty() { { /usr/lib/kw/net wait 2>/dev/null; exec /usr/bin/kwbox tty serve; } </dev/null & role[$!]=kwtty; started[$!]=$SECONDS; }
+seatd_() { SEATD_VTBOUND=0 seatd -g seat -l info >>/run/seatd.log 2>&1 </dev/null & role[$!]=seatd_; started[$!]=$SECONDS; }
+session() {
+	grep -qw 'kw.session=hyprland' /proc/cmdline || return 0
+	[ -e /dev/dri/card0 ] || { say "session: no /dev/dri/card0 (boot with a GPU)"; return 0; }
+	# Three tries: a session that keeps dying stays down (its log says why).
+	if (( session_runs++ >= 3 )); then say "session: gave up after 3 runs (/run/user/1000/omajs-session.log)"; return 0; fi
+	say "session: starting Hyprland (run $session_runs)"
+	setsid runuser -u user -- /usr/local/bin/omajs-session </dev/null >/dev/null 2>&1 & role[$!]=session; started[$!]=$SECONDS
+}
+console
+kwtty
+seatd_
+# seatd's socket before the session.
+for _ in $(seq 50); do [ -S /run/seatd.sock ] && break; sleep 0.1; done
+session
+while [ -z "$action" ]; do
+	pid=
+	# Returns for one of our children, or when a trapped signal arrives.
+	# Orphans that end up here are reaped by bash itself.
+	wait -n -p pid || true
+	[ -n "$pid" ] && [ -n "${role[$pid]-}" ] || continue
+	r=${role[$pid]}
+	# Throttle a program that dies at once.
+	[ $((SECONDS - started[$pid])) -ge 1 ] || sleep 1
+	unset "role[$pid]" "started[$pid]"
+	[ -n "$action" ] || $r
+done
+
+trap '' USR1 USR2
+exec 3>&2 2>/dev/null   # no "Killed" notices for the children
+kill -TERM -1
+sleep 0.2
+kill -KILL -1
+wait
+/usr/lib/kw/shutdown 2>&3
+exec /run/kw-lower/bin/busybox "$action" -f 2>&3

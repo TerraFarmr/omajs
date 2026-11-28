@@ -1,0 +1,11 @@
+# dependencies and output
+node_modules/
+dist/
+# image/build.sh: the Arch Linux ARM tarball and the image (several GB)
+build/
+# local tools
+graft/
+.ignore
+# misc
+*.log
+.DS_Store
