@@ -241,6 +241,11 @@ async function boot(): Promise<void> {
 	const session = params.get("session") === "0" ? "" : " kw.session=hyprland";
 	const cmdline = `${bundledBoot(kernel).cmdline ?? ""}${session}`.trim();
 	const persistent = await holdDiskLock();
+	// The guest's network goes through a Wisp proxy. unkernel's own accepts only its sites and
+	// localhost; anywhere else the guest has no network unless ?wisp= names a proxy of your own.
+	const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+	const wisp = params.get("wisp") ?? (local ? DEFAULT_WISP_SERVERS[0] : "");
+	if (!wisp) log("[omarchy] no network: unkernel's Wisp proxy accepts only localhost here (?wisp=wss://... for your own)");
 	const t0 = performance.now();
 	vm = await createKernel({
 		worker: true,
@@ -249,9 +254,11 @@ async function boot(): Promise<void> {
 		cmdline,
 		memoryMiB: Number(params.get("mem")) || 3072,
 		memoryFallbackMiB: [2048, 1536],
-		distro: new URL(IMAGE, location.href).href,
+		// Read in 1 MiB chunks (the SDK's default is 256 KiB): over the internet each miss is a round
+		// trip, and the files a boot reads together are mostly near each other in the image.
+		distro: { kind: "http", url: new URL(IMAGE, location.href).href, chunkSize: (Number(params.get("chunk")) || 1024) * 1024 },
 		disks: [{ kind: "data", template: "bundled", name: DATA_DISK, mode: persistent ? "persistent" : "snapshot", size: DATA_DISK_SIZE }],
-		net: { kind: "net", backend: { kind: "wisp", servers: [...DEFAULT_WISP_SERVERS], routes: ROUTES } },
+		...(wisp ? { net: { kind: "net" as const, backend: { kind: "wisp" as const, servers: [wisp], routes: ROUTES } } } : {}),
 		gl: true,
 		gpu: true,
 		shm: true,

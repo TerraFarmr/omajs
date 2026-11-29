@@ -1,0 +1,16 @@
+// omajs on Cloudflare Workers: `pnpm deploy:cf` (after `pnpm image` and `image/upload.sh`).
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "omajs",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-11-01",
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		// Only the image goes through the Worker; the page is served as static assets.
+		"run_worker_first": ["/distros/*"]
+	},
+	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "omajs" }],
+	"routes": [{ "pattern": "omajs.levlad.cc", "custom_domain": true }],
+	"observability": { "enabled": true }
+}

@@ -9,3 +9,5 @@ graft/
 # misc
 *.log
 .DS_Store
+# wrangler local state
+.wrangler/

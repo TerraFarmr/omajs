@@ -1,4 +1,5 @@
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import { defineConfig, type Connect, type Plugin } from "vite";
@@ -59,8 +60,24 @@ function distros(): Plugin {
 	};
 }
 
+/**
+ * The guest GL renderer: unkernel's virgl.mjs loads virgl.wasm from next to
+ * itself (new URL("virgl.wasm", import.meta.url)), which the bundler does not
+ * see. A build emits virgl.mjs into assets/, so put virgl.wasm there too.
+ */
+function virglWasm(): Plugin {
+	return {
+		name: "omajs:virgl-wasm",
+		apply: "build",
+		generateBundle() {
+			const file = createRequire(import.meta.url).resolve("unkernel/virgl.wasm");
+			this.emitFile({ type: "asset", fileName: "assets/virgl.wasm", source: readFileSync(file) });
+		},
+	};
+}
+
 export default defineConfig({
-	plugins: [distros()],
+	plugins: [distros(), virglWasm()],
 	// localhost (not 127.0.0.1): the unkernel Wisp proxy and mirror accept this origin.
 	server: { host: "localhost", port: 5173, strictPort: true, headers: isolation, watch: { ignored: ["**/build/**", "**/image/**"] } },
 	preview: { host: "localhost", port: 4173, headers: isolation },

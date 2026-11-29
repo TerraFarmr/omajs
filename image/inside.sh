@@ -86,6 +86,12 @@ mkdir -p "$out"
 rm -f "$out/omarchy.ext4.tmp"
 mke2fs -q -F -t ext4 -b 4096 -m 0 -N $((files + 65536)) -L kwroot -d "$stage" "$out/omarchy.ext4.tmp" "$blocks"
 e2fsck -fn "$out/omarchy.ext4.tmp" >/dev/null
+# As small as the files allow: the image is read-only (the guest's changes go to its data disk), and smaller is less to upload.
+e2fsck -fy "$out/omarchy.ext4.tmp" >/dev/null 2>&1 || true
+resize2fs -M "$out/omarchy.ext4.tmp" >/dev/null 2>&1
+blocks=$(dumpe2fs -h "$out/omarchy.ext4.tmp" 2>/dev/null | awk -F: '/^Block count/ { gsub(/ /, "", $2); print $2 }')
+truncate -s $((blocks * 4096)) "$out/omarchy.ext4.tmp"
+e2fsck -fn "$out/omarchy.ext4.tmp" >/dev/null
 mv "$out/omarchy.ext4.tmp" "$out/omarchy.ext4"
 cat "$stage/usr/lib/kw-image" > "$out/omarchy.id"
 say "done: $(cat "$out/omarchy.id"), $((bytes / 1048576)) MiB of files, $(du -h "$out/omarchy.ext4" | cut -f1) image"
