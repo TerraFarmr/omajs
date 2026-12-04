@@ -21,6 +21,10 @@ done
 set +a
 export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
 echo "== $(date -u '+%F %T') omajs-session: $(id)"
+# Omarchy Canvas fallback: software Qt Quick and GTK without replacing the compositor.
+if grep -qw 'kw.qtsoftware=1' /proc/cmdline; then
+	export QT_QUICK_BACKEND=software GSK_RENDERER=cairo
+fi
 start=Hyprland
 command -v start-hyprland >/dev/null && start=start-hyprland
 exec dbus-run-session -- "$start"

@@ -32,6 +32,25 @@ mapfile -t packages < <(grep -v -E '^\s*(#|$)' /work/packages.txt)
 # Without -G and -M the image gets this keyring (with Omarchy's keys) and the mirror list.
 pacstrap -c -P "$stage" "${packages[@]}"
 
+say "Caelestia's locked ARM64 shell, CLI, Qt and native QML modules"
+[ "$(uname -m)" = aarch64 ] || { echo 'The builder must execute aarch64 programs' >&2; exit 1; }
+pacman -S --needed --noconfirm nix git
+export NIX_REMOTE=local
+export NIX_CONFIG=$'experimental-features = nix-command flakes\nsandbox = false\nbuild-users-group =\nmax-jobs = 1\ncores = 2'
+# Keep the release's own flake.lock intact: qs plugins must not load the rolling Arch Qt.
+ref=github:caelestia-dots/shell/d999d4878ee4cec134168e60d913714566a8cfa6
+shell=$(nix build --no-write-lock-file --no-link --print-out-paths "$ref#with-cli")
+[ -x "$shell/bin/caelestia-shell" ]
+mkdir -p "$stage/nix/store" "$stage/usr/local/bin" "$stage/usr/share/caelestia-build"
+nix-store -qR "$shell" > "$stage/usr/share/caelestia-build/closure.txt"
+while IFS= read -r path; do cp -a "$path" "$stage/nix/store/"; done < "$stage/usr/share/caelestia-build/closure.txt"
+ln -s "$shell/bin/caelestia-shell" "$stage/usr/local/bin/caelestia-shell"
+cli=$(find "$stage/nix/store" -path '*/bin/caelestia' -print -quit)
+test -n "$cli"
+ln -s "${cli#"$stage"}" "$stage/usr/local/bin/caelestia"
+arch-chroot "$stage" /usr/local/bin/caelestia --help >/dev/null
+arch-chroot "$stage" /usr/local/bin/caelestia-shell --help >/dev/null
+
 say "unkernel's guest contract"
 cp -a /work/rootfs/. "$stage/"
 chown -R root:root "$stage/usr/local" "$stage/etc/sudoers.d"
@@ -69,6 +88,10 @@ cat >> "$stage/home/user/.config/hypr/monitors.lua" <<'EOF'
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 hl.env("GDK_SCALE", "1")
 EOF
+# Select a single startup graph: the stock config also starts Omarchy's shell.
+install -o 1000 -g 1000 -m 644 /work/caelestia/hyprland.lua "$stage/home/user/.config/hypr/hyprland.lua"
+install -d -o 1000 -g 1000 "$stage/home/user/.config/caelestia"
+install -o 1000 -g 1000 -m 644 /work/caelestia/shell.json "$stage/home/user/.config/caelestia/shell.json"
 # foot as the terminal (xdg-terminal-exec reads this list first).
 install -d -o 1000 -g 1000 "$stage/home/user/.config"
 echo foot.desktop > "$stage/home/user/.config/xdg-terminals.list"

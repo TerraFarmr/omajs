@@ -28,7 +28,7 @@ import { ConsoleOverlay } from "./console.ts";
 /** The image the dev server serves from build/distros (vite.config.ts). */
 const IMAGE = "/distros/omarchy.ext4";
 /** Its own data disk: the guest's changes (Omarchy's state, installs, $HOME) over the read-only image. */
-const DATA_DISK = "omajs-omarchy";
+const DATA_DISK = "omajs-caelestia-v1";
 const DATA_DISK_SIZE = 16 * 2 ** 30;
 /** The kernel caps a mode at 1M pixels (it divides by an integer): offer at most that. */
 const MAX_PIXELS = 1 << 20;
@@ -82,7 +82,7 @@ function draw(): void {
 }
 
 /**
- * Hyprland's first frame is black: Omarchy's shell (Quickshell) draws the
+ * Hyprland's first frame is black: Caelestia Shell (Quickshell) draws the
  * wallpaper and the bar, and it takes a while to load its QML on the
  * emulated CPU. Keep the splash until the screen has content: sample the
  * canvas once a second (a 64x40 scaled copy, cheap) for lit pixels.
@@ -103,7 +103,7 @@ function hasContent(): boolean {
 function firstFrame(): void {
 	shown = true;
 	log(`[omarchy] first frame on the scanout (${((performance.now() - bootStart) / 1000).toFixed(1)} s)`);
-	splashStage.textContent = "Hyprland is up. Starting Omarchy's shell";
+	splashStage.textContent = "Hyprland is up. Starting Caelestia Shell";
 	const wait = setInterval(() => {
 		if (!hasContent()) return;
 		clearInterval(wait);
@@ -239,7 +239,7 @@ async function boot(): Promise<void> {
 	stage("Loading the kernel");
 	const kernel = await loadKernelModule(bundledKernelUrl, { smp: cpus > 1, onProgress: (p) => stage(describe(p as BootProgress)) });
 	const session = params.get("session") === "0" ? "" : " kw.session=hyprland";
-	const cmdline = `${bundledBoot(kernel).cmdline ?? ""}${session}`.trim();
+	const cmdline = `${bundledBoot(kernel).cmdline ?? ""}${session}${params.get("renderer") === "software" ? " kw.qtsoftware=1" : ""}`.trim();
 	const persistent = await holdDiskLock();
 	// The guest's network goes through a Wisp proxy. unkernel's own accepts only its sites and
 	// localhost; anywhere else the guest has no network unless ?wisp= names a proxy of your own.
@@ -270,7 +270,7 @@ async function boot(): Promise<void> {
 	log(`[omarchy] kernel up in ${((performance.now() - t0) / 1000).toFixed(2)} s on ${vm.stats().cpus} CPU(s); cmdline: ${cmdline}`);
 	consoleOverlay = new ConsoleOverlay(vm, screen);
 	void vm.exited.then((r) => { stage(`Linux stopped: ${r.reason ?? r.kind ?? r.code}. Reload to boot again.`); splash.classList.remove("gone"); });
-	stage(session ? "Starting Omarchy (Hyprland)" : "Linux is up (no session: ?session=0). Ctrl+Alt+` opens the console.");
+	stage(session ? "Starting Caelestia (Hyprland)" : "Linux is up (no session: ?session=0). Ctrl+Alt+` opens the console.");
 	// The guest's own progress until Hyprland's first frame, then the shell's, until the desktop shows.
 	const watch = setInterval(async () => {
 		if (revealed || !vm) { clearInterval(watch); return; }
@@ -278,12 +278,12 @@ async function boot(): Promise<void> {
 		if (shown) {
 			const r = await vm.exec("sh", ["-c", "pgrep -x quickshell >/dev/null && echo running"]).catch(() => null);
 			const running = r ? String(r.stdout).includes("running") : false;
-			if (!revealed) splashStage.textContent = `Hyprland is up. ${running ? "Omarchy's shell is loading its QML" : "Starting Omarchy's shell"} (${secs} s; the first boot takes longest). Click to see the screen now.`;
+			if (!revealed) splashStage.textContent = `Hyprland is up. ${running ? "Caelestia Shell is loading its QML" : "Starting Caelestia Shell"} (${secs} s; the first boot takes longest). Click to see the screen now.`;
 			return;
 		}
 		const r = await vm.exec("sh", ["-c", "tail -n 1 /run/kw-omarchy.log 2>/dev/null"]).catch(() => null);
 		const text = r ? String(r.stdout).trim() : "";
-		if (text && !shown) splashStage.textContent = `Starting Omarchy (${secs} s): ${text.replace(/^\[[0-9.]+\] /, "").slice(0, 120)}`;
+		if (text && !shown) splashStage.textContent = `Starting Caelestia (${secs} s): ${text.replace(/^\[[0-9.]+\] /, "").slice(0, 120)}`;
 	}, 2000);
 }
 

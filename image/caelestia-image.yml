@@ -1,0 +1,29 @@
+name: Native Caelestia image
+on:
+  workflow_dispatch:
+  push:
+    branches: [v0/caelestia-guest]
+    paths: ['image/**', '.github/workflows/caelestia-image.yml']
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Arch ARM guest and validate filesystem
+        run: bash image/build.sh
+      - name: Package checksummed image
+        working-directory: build/distros
+        run: |
+          zstd -T2 -3 omarchy.ext4 -o caelestia.ext4.zst
+          sha256sum caelestia.ext4.zst > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caelestia-arm64-${{ github.sha }}
+          path: |
+            build/distros/caelestia.ext4.zst
+            build/distros/SHA256SUMS
+          compression-level: 0
+          retention-days: 3

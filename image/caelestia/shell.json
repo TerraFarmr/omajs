@@ -1,0 +1,8 @@
+{
+  "general": {"apps": {"terminal": ["foot"]}, "idle": {"timeouts": []}, "battery": {"warnLevels": []}},
+  "background": {"visualiser": {"enabled": false}},
+  "bar": {"statusIcons": [{"id": "kbLayout", "enabled": true}], "scrollActions": {"brightness": false, "volume": false}},
+  "dashboard": {"showMedia": false, "showWeather": false, "performance": {"showBattery": false, "showGpu": false}},
+  "osd": {"enabled": false},
+  "utilities": {"quickToggles": [{"id": "dnd", "enabled": true}], "toasts": {"audioInputChanged": false, "audioOutputChanged": false, "chargingChanged": false}}
+}
